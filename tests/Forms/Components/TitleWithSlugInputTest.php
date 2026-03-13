@@ -28,8 +28,8 @@ it('fills view correctly with default component parameters', function () {
         ]);
 
     $component
-        ->assertSeeHtml('wire:model="data.title"')
-        ->assertSeeHtml('wire:model="data.slug"')
+        ->assertSeeHtml('wire:model.live.blur="data.title"')
+        ->assertSeeHtml('id="form.slug"')
         ->assertSet('data.title', 'Persisted Title')
         ->assertSet('data.slug', 'persisted-slug')
         ->assertSeeHtml('<span class="mr-1">persisted-slug</span>');
@@ -54,8 +54,8 @@ it('fills view correctly with overwritten component parameters', function () {
         ]);
 
     $component
-        ->assertSeeHtml('wire:model="data.TitleFieldName"')
-        ->assertSeeHtml('wire:model="data.SlugFieldName"')
+        ->assertSeeHtml('wire:model.live.blur="data.TitleFieldName"')
+        ->assertSeeHtml('id="form.SlugFieldName"')
         ->assertSee('*Title Label*')
         ->assertSee('*Slug Label*')
         ->assertSee('*Visit Link Label*')

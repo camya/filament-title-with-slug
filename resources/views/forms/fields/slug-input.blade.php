@@ -1,24 +1,17 @@
-<x-forms::field-wrapper
-    :id="$getId()"
-    :label="$getLabel()"
-    :label-sr-only="$isLabelHidden()"
-    :helper-text="$getHelperText()"
-    :hint="$getHint()"
-    :hint-icon="$getHintIcon()"
-    :required="$isRequired()"
-    :state-path="$getStatePath()"
+<x-dynamic-component
+    :component="$getFieldWrapperView()"
+    :field="$field"
     class="-mt-3 filament-seo-slug-input-wrapper"
 >
     <div
         x-data="{
-            context: '{{ $getContext() }}', // edit or create
-            state: $wire.entangle('{{ $getStatePath() }}'), // current slug value
+            context: @js($getContext()), // edit or create
+            state: $wire.{{ $applyStateBindingModifiers("\$entangle('{$getStatePath()}')") }}, // current slug value
             statePersisted: '', // slug value received from db
             stateInitial: '', // slug value before modification
             editing: false,
             modified: false,
             initModification: function() {
-
                 this.stateInitial = this.state;
 
                 if(!this.statePersisted) {
@@ -29,10 +22,8 @@
 
                 setTimeout(() => $refs.slugInput.focus(), 75);
                 {{--$nextTick(() => $refs.slugInput.focus());--}}
-
             },
             submitModification: function() {
-
                 if(!this.stateInitial) {
                     this.state = '';
                 }
@@ -40,42 +31,29 @@
                     this.state = this.stateInitial;
                 }
 
+                $wire.set('{{ $getStatePath() }}', this.state)
                 this.detectModification();
-
                 this.editing = false;
-
            },
            cancelModification: function() {
-
                 this.stateInitial = this.state;
-
                 this.detectModification();
-
                 this.editing = false;
-
            },
            resetModification: function() {
-
                 this.stateInitial = this.statePersisted;
-
                 this.detectModification();
-
            },
            detectModification: function() {
-
                 this.modified = this.stateInitial !== this.statePersisted;
-
            },
         }"
         x-on:submit.document="modified = false"
     >
-
         <div
-            {{ $attributes->merge($getExtraAttributes())->class(['flex mx-1 items-center justify-between group text-sm filament-forms-text-input-component']) }}
+            {{ $attributes->merge($getExtraAttributes())->class(['flex gap-4 items-center justify-between group text-sm filament-forms-text-input-component']) }}
         >
-
-            @if($getReadonly())
-
+            @if($getReadOnly())
                 <span class="flex">
                     <span class="mr-1">{{ $getLabelPrefix() }}</span>
                     <span class="text-gray-400">{{ $getFullBaseUrl() }}</span>
@@ -83,36 +61,22 @@
                 </span>
 
                 @if($getSlugInputUrlVisitLinkVisible())
-
-                    <a
-                        href="{{ $getRecordUrl() }}"
-                        target="_blank"
-                        class="
-                            filament-link cursor-pointer text-sm text-primary-600 underline
-                            inline-flex items-center justify-center space-x-1
-                            hover:text-primary-500
-                            dark:text-primary-500 dark:hover:text-primary-400
-                        "
-                    >
-
-                        <span>{{ $getVisitLinkLabel() }}</span>
-
-                        <x-heroicon-o-external-link
-                            stroke-width="2"
-                            class="h-4 w-4"
-                        />
-
-                    </a>
+                    <x-filament::link
+                            :href="$getRecordUrl()"
+                            target="_blank"
+                            size="sm"
+                            icon="heroicon-m-arrow-top-right-on-square"
+                            icon-position="after"
+                        >
+                        {{ $getVisitLinkLabel() }}
+                    </x-filament::link>
                 @endif
-
             @else
-
                 <span
                      class="
                         @if(!$getState()) flex items-center gap-1 @endif
                     "
                 >
-
                     <span>{{ $getLabelPrefix() }}</span>
 
                     <span
@@ -132,21 +96,21 @@
                             inline-flex items-center justify-center
                             hover:underline hover:text-primary-500
                             dark:hover:text-primary-400
+                            gap-1
                         "
                         :class="context !== 'create' && modified ? 'text-gray-600 bg-gray-100 dark:text-gray-400 dark:bg-gray-700 px-1 rounded-md' : ''"
                     >
                         <span class="mr-1">{{ $getState() }}</span>
 
-                        <x-heroicon-o-pencil-alt
+                        <x-heroicon-m-pencil-square
                             stroke-width="2"
                             class="
                                 h-4 w-4
-                                text-primary-600 dark:text-primary-500
+                                text-primary-600 dark:text-primary-400
                             "
                         />
 
                         <span class="sr-only">{{ trans('filament-title-with-slug::package.permalink_action_edit') }}</span>
-
                     </a>
 
                     @if($getSlugLabelPostfix())
@@ -157,7 +121,6 @@
                     @endif
 
                     <span x-show="!editing && context !== 'create' && modified"> [{{ trans('filament-title-with-slug::package.permalink_status_changed') }}]</span>
-
                 </span>
 
                 <div
@@ -165,102 +128,76 @@
                     x-show="editing"
                     style="display: none;"
                 >
-
-                    <input
-                        type="text"
-                        x-ref="slugInput"
-                        x-model="stateInitial"
-                        x-bind:disabled="!editing"
-                        x-on:keydown.enter="submitModification()"
-                        x-on:keydown.escape="cancelModification()"
-                        {!! ($autocomplete = $getAutocomplete()) ? "autocomplete=\"{$autocomplete}\"" : null !!}
-                        id="{{ $getId() }}"
-                        {!! ($placeholder = $getPlaceholder()) ? "placeholder=\"{$placeholder}\"" : null !!}
-                        {!! $isRequired() ? 'required' : null !!}
-                        {{ $getExtraInputAttributeBag()->class(['block w-full transition duration-75 rounded-lg shadow-sm focus:border-primary-600 focus:ring-1 focus:ring-inset focus:ring-primary-600 disabled:opacity-70', 'dark:bg-gray-700 dark:text-white' => config('forms.dark_mode'), 'border-gray-300' => !$errors->has($getStatePath()), 'dark:border-gray-600' => !$errors->has($getStatePath()) && config('forms.dark_mode'), 'border-danger-600 ring-danger-600' => $errors->has($getStatePath())]) }}
-                    />
-
-                    <input type="hidden" {{ $applyStateBindingModifiers('wire:model') }}="{{ $getStatePath() }}" />
-
+                    <div class="fi-input-wrp">
+                        <div class="fi-input-wrp-content-ctn">
+                            <input
+                                type="text"
+                                x-ref="slugInput"
+                                x-model="stateInitial"
+                                x-bind:disabled="!editing"
+                                x-on:keydown.enter="submitModification()"
+                                x-on:keydown.escape="cancelModification()"
+                                {!! ($autocomplete = $getAutocomplete()) ? "autocomplete=\"{$autocomplete}\"" : null !!}
+                                id="{{ $getId() }}"
+                                {!! ($placeholder = $getPlaceholder()) ? "placeholder=\"{$placeholder}\"" : null !!}
+                                {!! $isRequired() ? 'required' : null !!}
+                                {{ $getExtraInputAttributeBag()->class([
+                                    'fi-input text-sm font-semibold',
+                                    'border-danger-600 ring-danger-600' => $errors->has($getStatePath())])
+                                }}
+                            />
+                        </div>
+                    </div>
                 </div>
 
                 <div
                     x-show="editing"
-                    class="flex space-x-2"
+                    class="flex gap-2 items-center"
                     style="display: none;"
                 >
-
-                    <a
-                        href="#"
-                        role="button"
-                        x-on:click.prevent="submitModification()"
-                        class="
-                            filament-button filament-button-size-md inline-flex items-center justify-center py-2.5 font-medium rounded-lg border transition-colors focus:outline-none focus:ring-offset-2 focus:ring-2 focus:ring-inset dark:focus:ring-offset-0 min-h-[2.25rem] px-4 text-sm text-gray-800 bg-white border-gray-300 hover:bg-gray-50 focus:ring-primary-600 focus:text-primary-600 focus:bg-primary-50 focus:border-primary-600 dark:bg-gray-800 dark:hover:bg-gray-700 dark:border-gray-600 dark:hover:border-gray-500 dark:text-gray-200 dark:focus:text-primary-400 dark:focus:border-primary-400 dark:focus:bg-gray-800 filament-page-button-action
-                        "
-                    >
+                    <x-filament::button x-on:click.prevent="submitModification()">
                         {{ trans('filament-title-with-slug::package.permalink_action_ok') }}
-                    </a>
+                    </x-filament::button>
 
-                    <x-filament::link
+                    <x-filament::icon-button
+                        icon="heroicon-o-arrow-path"
+                        size="sm"
+                        color="info"
                         x-show="context === 'edit' && modified"
-                        x-on:click="resetModification()"
-                        class="cursor-pointer ml-4"
-                        icon="heroicon-o-refresh"
-                        color="gray"
-                        size="sm"
-                        title="{{ trans('filament-title-with-slug::package.permalink_action_reset') }}"
-                    >
-                        <span class="sr-only">{{ trans('filament-title-with-slug::package.permalink_action_reset') }}</span>
-                    </x-filament::link>
+                        x-on:click.prevent="resetModification()"
+                        :label="trans('filament-title-with-slug::package.permalink_action_reset')"
+                        :tooltip="trans('filament-title-with-slug::package.permalink_action_reset')"
+                    />
 
-                    <x-filament::link
-                        x-on:click="cancelModification()"
-                        class="cursor-pointer"
-                        icon="heroicon-o-x"
-                        color="gray"
+                    <x-filament::icon-button
+                        icon="heroicon-o-x-mark"
                         size="sm"
-                        title="{{ trans('filament-title-with-slug::package.permalink_action_cancel') }}"
-                    >
-                        <span class="sr-only">{{ trans('filament-title-with-slug::package.permalink_action_cancel') }}</span>
-                    </x-filament::link>
-
+                        color="danger"
+                        x-on:click.prevent="cancelModification()"
+                        :label="trans('filament-title-with-slug::package.permalink_action_cancel')"
+                        :tooltip="trans('filament-title-with-slug::package.permalink_action_cancel')"
+                    />
                 </div>
 
                 <span
                     x-show="context === 'edit'"
                     class="flex items-center space-x-2"
                 >
-
                     @if($getSlugInputUrlVisitLinkVisible())
-
                         <template x-if="!editing">
-
-                            <a
-
-                                href="{{ $getRecordUrl() }}"
+                            <x-filament::link
+                                :href="$getRecordUrl()"
                                 target="_blank"
-                                class="filament-link inline-flex items-center justify-center space-x-1 hover:underline focus:outline-none focus:underline text-sm text-primary-600 hover:text-primary-500 dark:text-primary-500 dark:hover:text-primary-400 cursor-pointer"
+                                size="sm"
+                                icon="heroicon-m-arrow-top-right-on-square"
+                                icon-position="after"
                             >
-
-                                <span>{{ $getVisitLinkLabel() }}</span>
-
-                                <x-heroicon-o-external-link
-                                    stroke-width="2"
-                                    class="h-4 w-4"
-                                />
-
-                            </a>
-
+                                {{ $getVisitLinkLabel() }}
+                            </x-filament::link>
                         </template>
-
                     @endif
-
             </span>
-
             @endif
-
         </div>
-
     </div>
-
-</x-forms::field-wrapper>
+</x-dynamic-component>

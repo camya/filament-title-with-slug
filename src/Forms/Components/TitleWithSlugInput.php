@@ -4,52 +4,61 @@ namespace Camya\Filament\Forms\Components;
 
 use Camya\Filament\Forms\Fields\SlugInput;
 use Closure;
-use Filament\Forms\Components\Group;
+use Filament\Schemas\Components\FusedGroup;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 class TitleWithSlugInput
 {
+    /**
+     * @param  array<int|string, mixed>|Closure|null  $titleExtraInputAttributes
+     * @param  array<int|string, mixed>  $titleRules
+     * @param  array<int, mixed>  $titleRuleUniqueParameters
+     * @param  array<int|string, mixed>  $slugRules
+     * @param  array<int, mixed>  $slugRuleUniqueParameters
+     */
     public static function make(
-
         // Model fields
-        string|null $fieldTitle = null,
-        string|null $fieldSlug = null,
+        string $fieldTitle = null,
+        string $fieldSlug = null,
 
         // Url
         string|Closure|null $urlPath = '/',
-        string|Closure|null $urlHost = null,
+        string|Closure $urlHost = null,
         bool $urlHostVisible = true,
         bool|Closure $urlVisitLinkVisible = true,
-        null|Closure|string $urlVisitLinkLabel = null,
-        null|Closure $urlVisitLinkRoute = null,
+        Closure|string $urlVisitLinkLabel = null,
+        Closure $urlVisitLinkRoute = null,
 
         // Title
-        string|Closure|null $titleLabel = null,
-        string|null $titlePlaceholder = null,
-        array|Closure|null $titleExtraInputAttributes = null,
+        string|Closure $titleLabel = null,
+        string $titlePlaceholder = null,
+        array|Closure $titleExtraInputAttributes = null,
         array $titleRules = [
             'required',
         ],
         array $titleRuleUniqueParameters = [],
         bool|Closure $titleIsReadonly = false,
         bool|Closure $titleAutofocus = true,
-        null|Closure $titleAfterStateUpdated = null,
+        Closure $titleAfterStateUpdated = null,
+        Closure $titleFieldWrapper = null,
 
         // Slug
-        string|null $slugLabel = null,
+        string $slugLabel = null,
         array $slugRules = [
             'required',
         ],
         array $slugRuleUniqueParameters = [],
         bool|Closure $slugIsReadonly = false,
-        null|Closure $slugAfterStateUpdated = null,
-        null|Closure $slugSlugifier = null,
-        string|Closure|null $slugRuleRegex = '/^[a-z0-9\-\_]*$/',
-        string|Closure|null $slugLabelPostfix = null,
-    ): Group {
+        Closure $slugAfterStateUpdated = null,
+        Closure $slugSlugifier = null,
+        string|Closure $slugRuleRegex = '/^[a-z0-9\-\_]*$/',
+        string|Closure $slugLabelPostfix = null,
+    ): FusedGroup {
         $fieldTitle = $fieldTitle ?? config('filament-title-with-slug.field_title');
         $fieldSlug = $fieldSlug ?? config('filament-title-with-slug.field_slug');
         $urlHost = $urlHost ?? config('filament-title-with-slug.url_host');
@@ -58,17 +67,17 @@ class TitleWithSlugInput
         $textInput = TextInput::make($fieldTitle)
             ->disabled($titleIsReadonly)
             ->autofocus($titleAutofocus)
-            ->reactive()
-            ->disableAutocomplete()
+            ->live(true)
+            ->autocomplete(false)
             ->rules($titleRules)
             ->extraInputAttributes($titleExtraInputAttributes ?? ['class' => 'text-xl font-semibold'])
             ->beforeStateDehydrated(fn (TextInput $component, $state) => $component->state(trim($state)))
             ->afterStateUpdated(
                 function (
                     $state,
-                    Closure $set,
-                    Closure $get,
-                    string $context,
+                    Set $set,
+                    Get $get,
+                    string $operation,
                     ?Model $record,
                     TextInput $component
                 ) use (
@@ -78,7 +87,7 @@ class TitleWithSlugInput
                 ) {
                     $slugAutoUpdateDisabled = $get('slug_auto_update_disabled');
 
-                    if ($context === 'edit' && filled($record)) {
+                    if ($operation === 'edit' && filled($record)) {
                         $slugAutoUpdateDisabled = true;
                     }
 
@@ -101,7 +110,7 @@ class TitleWithSlugInput
         }
 
         if (! $titleLabel) {
-            $textInput->disableLabel();
+            $textInput->hiddenLabel();
         }
 
         if ($titleLabel) {
@@ -119,8 +128,8 @@ class TitleWithSlugInput
             ->slugInputVisitLinkRoute($urlVisitLinkRoute)
             ->slugInputVisitLinkLabel($urlVisitLinkLabel)
             ->slugInputUrlVisitLinkVisible($urlVisitLinkVisible)
-            ->slugInputContext(fn ($context) => $context === 'create' ? 'create' : 'edit')
-            ->slugInputRecordSlug(fn (?Model $record) => $record?->getAttributeValue($fieldSlug))
+            ->slugInputContext(fn (string $operation) => $operation === 'create' ? 'create' : 'edit')
+            ->slugInputRecordSlug(fn (?Model $record) => data_get($record?->attributesToArray(), $fieldSlug))
             ->slugInputModelName(
                 fn (?Model $record) => $record
                     ? Str::of(class_basename($record))->headline()
@@ -133,17 +142,17 @@ class TitleWithSlugInput
             ->slugInputSlugLabelPostfix($slugLabelPostfix)
 
             // Default TextInput methods
-            ->readonly($slugIsReadonly)
-            ->reactive()
-            ->disableAutocomplete()
-            ->disableLabel()
+            ->readOnly($slugIsReadonly)
+            ->live(true)
+            ->autocomplete(false)
+            ->hiddenLabel()
             ->regex($slugRuleRegex)
             ->rules($slugRules)
             ->afterStateUpdated(
                 function (
                     $state,
-                    Closure $set,
-                    Closure $get,
+                    Set $set,
+                    Get $get,
                     TextInput $component
                 ) use (
                     $slugSlugifier,
@@ -177,9 +186,14 @@ class TitleWithSlugInput
         $hiddenInputSlugAutoUpdateDisabled = Hidden::make('slug_auto_update_disabled')
             ->dehydrated(false);
 
+        // Wrap title field into wrapping closure, if set
+        if ($titleFieldWrapper) {
+            $textInput = $titleFieldWrapper($textInput);
+        }
+
         /** Group */
 
-        return Group::make()
+        return FusedGroup::make()
             ->schema([
                 $textInput,
                 $slugInput,
@@ -188,7 +202,7 @@ class TitleWithSlugInput
     }
 
     /** Fallback slugifier, over-writable with slugSlugifier parameter. */
-    protected static function slugify(Closure|null $slugifier, string|null $text): string
+    protected static function slugify(?Closure $slugifier, ?string $text): string
     {
         if (is_null($text) || ! trim($text)) {
             return '';
